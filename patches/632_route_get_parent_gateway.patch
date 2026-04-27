@@ -1,0 +1,38 @@
+Index: netifd-2024-01-04-c18cc79d/interface-ip.c
+===================================================================
+--- netifd-2024-01-04-c18cc79d.orig/interface-ip.c
++++ netifd-2024-01-04-c18cc79d/interface-ip.c
+@@ -305,6 +305,23 @@ interface_ip_add_target_route(union if_a
+ 	return iface;
+ }
+ 
++//The gw from the parent interface is taken if any
++static void
++route_set_parent_interface_gw(struct interface *iface, struct device_route *route)
++{
++	struct device_route *dev_route;
++	vlist_for_each_element(&iface->proto_ip.route, dev_route, node){
++		route->nexthop = dev_route->nexthop;
++		break;
++	}
++	if(route->nexthop.in.s_addr){
++		vlist_for_each_element(&iface->config_ip.route, dev_route, node){
++			route->nexthop = dev_route->nexthop;
++			break;
++		}
++	}
++}
++
+ static void
+ interface_set_route_info(struct interface *iface, struct device_route *route)
+ {
+@@ -321,6 +338,9 @@ interface_set_route_info(struct interfac
+ 		if (route->table)
+ 			route->flags |= DEVROUTE_SRCTABLE;
+ 	}
++	if (!route->nexthop.in.s_addr){
++		route_set_parent_interface_gw(iface, route);
++	}
+ }
+ 
+ void
